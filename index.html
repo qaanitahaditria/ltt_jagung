@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard LTT Jagung</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+body{background:#eef2f7;font-family:Arial;}
+.sidebar{background:#198754;color:white;min-height:100vh;padding:20px;}
+.card{border:none;border-radius:15px;box-shadow:0 4px 10px rgba(0,0,0,.1);}
+@media(max-width:768px){.sidebar{min-height:auto;margin-bottom:20px;}}
+</style>
+</head>
+
+<body>
+
+<div class="container-fluid">
+<div class="row">
+
+<div class="col-md-3 sidebar">
+<h4>🌽 Dashboard LTT</h4>
+<hr>
+<button class="btn btn-light w-100 mb-2" onclick="showPage('input')">Input Data</button>
+<button class="btn btn-light w-100" onclick="showPage('rekap')">Rekap</button>
+</div>
+
+<div class="col-md-9 p-4">
+
+<h3>Monitoring Luas Tambah Tanam Jagung</h3>
+
+<div class="row mt-3 mb-4">
+<div class="col-md-4"><div class="card p-3 text-center"><h6>Total Data</h6><h3 id="totalData">0</h3></div></div>
+<div class="col-md-4"><div class="card p-3 text-center"><h6>Total Luas</h6><h3 id="totalLuas">0 Ha</h3></div></div>
+<div class="col-md-4"><div class="card p-3 text-center"><h6>Kecamatan</h6><h3 id="jumlahKec">0</h3></div></div>
+</div>
+
+<!-- INPUT -->
+<div id="inputPage">
+<div class="card p-4">
+<h5>Input Data</h5>
+
+<form id="formData" class="row g-3">
+
+<div class="col-md-6">
+<select id="kecamatan" class="form-control" required>
+<option value="">-- Pilih Kecamatan --</option>
+</select>
+</div>
+
+<div class="col-md-6">
+<select id="kelurahan" class="form-control" required>
+<option value="">-- Pilih Kelurahan --</option>
+</select>
+</div>
+
+<div class="col-md-6">
+<input type="date" id="tanggal" class="form-control" required>
+</div>
+
+<div class="col-md-6">
+<input type="number" id="jumlah" class="form-control" placeholder="Jumlah Ha" required>
+</div>
+
+<div class="col-12">
+<button class="btn btn-success">Simpan</button>
+</div>
+
+</form>
+</div>
+</div>
+
+<!-- REKAP -->
+<div id="rekapPage" style="display:none;">
+<div class="card p-4">
+
+<div class="d-flex justify-content-between mb-3">
+<input id="filter" class="form-control w-50" placeholder="Cari Kecamatan">
+<button onclick="exportExcel()" class="btn btn-primary">Export Excel</button>
+</div>
+
+<div class="table-responsive">
+<table class="table table-bordered text-center">
+<thead class="table-success">
+<tr>
+<th>No</th><th>Kecamatan</th><th>Kelurahan</th><th>Tanggal</th><th>Jumlah</th><th>Aksi</th>
+</tr>
+</thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+
+</div>
+</div>
+
+</div>
+</div>
+</div>
+
+<script>
+
+// ================= URL GOOGLE SHEETS =================
+const URL = "https://script.google.com/macros/s/AKfycbzjBXLLpoWT-jJAsXZr15cdRVC7d1ikGVm37re3_SjJn0Bv9BxPFjssSkgve4L8rRb3tA/exec";
+
+// ================= DATA WILAYAH =================
+const wilayah = {
+"Selebar":["Pagar Dewa","Bumi Ayu","Betungan","Sumur Dewa","Pekan Sabtu","Sukarami"],
+"Muara Bangkahulu":["Rawa Makmur","Rawa Makmur Permai","Kandang Limun","Pematang Gubernur","Bentiring","Bentiring Permai","Beringin Raya"],
+"Sungai Serut":["Kampung Kelawi","Pasar Bengkulu","Sukamerindu","Semarang","Surabaya","Tanjung Agung","Tanjung Jaya","Pasar Melintang","Jitra","Pasar Baru","Pintu Batu","Bajak","Berkas","Kampung Bali","Kebun Keling","Kebun Roos","Malabero","Pondok Besi","Sumur Meleleh","Tengah Padang"],
+"Kampung Melayu":["Kandang","Kandang Mas","Muara Dua","Padang Serai","Sumber Jaya","Teluk Sepang"],
+"Ratu Agung":["Kebun Beler","Kebun Kenanga","Kebun Tebeng","Lempuing","Nusa Indah","Sawah Lebar","Sawah Lebar Baru","Tanah Patah"],
+"Gading Cempaka":["Cempaka Permai","Jalan Gedang","Lingkar Barat","Padang Harapan","Sidomulyo"],
+"Ratu Samban":["Anggut Atas","Anggut Bawah","Anggut Dalam","Belakang Pondok","Kebun Dahri","Kebun Geran","Padang Jati","Pengantungan","Penurunan"],
+"Singaran Pati":["Jembatan Kecil","Lingkar Timur","Padang Nangka","Panorama","Timur Indah","Dusun Besar"]
+};
+
+// ================= DROPDOWN =================
+function loadKecamatan(){
+let kec = document.getElementById("kecamatan");
+for(let k in wilayah){
+let opt=document.createElement("option");
+opt.value=k; opt.text=k;
+kec.appendChild(opt);
+}
+}
+
+document.getElementById("kecamatan").addEventListener("change",function(){
+let kel=document.getElementById("kelurahan");
+kel.innerHTML='<option value="">-- Pilih Kelurahan --</option>';
+let list=wilayah[this.value]||[];
+list.sort();
+list.forEach(k=>{
+let opt=document.createElement("option");
+opt.value=k; opt.text=k;
+kel.appendChild(opt);
+});
+});
+
+// ================= DATA =================
+let data = JSON.parse(localStorage.getItem("ltt")) || [];
+let editIndex = -1;
+
+// ================= NAV =================
+function showPage(p){
+inputPage.style.display=p=="input"?"block":"none";
+rekapPage.style.display=p=="rekap"?"block":"none";
+}
+
+// ================= SUBMIT =================
+formData.addEventListener("submit",function(e){
+e.preventDefault();
+
+let item={
+id: editIndex==-1?Date.now():data[editIndex].id,
+kecamatan:kecamatan.value,
+kelurahan:kelurahan.value,
+tanggal:tanggal.value,
+jumlah:Number(jumlah.value)
+};
+
+if(editIndex==-1){
+data.push(item);
+fetch(URL,{method:"POST",body:JSON.stringify({...item,action:"add"})});
+}else{
+data[editIndex]=item;
+fetch(URL,{method:"POST",body:JSON.stringify({...item,action:"update"})});
+editIndex=-1;
+}
+
+localStorage.setItem("ltt",JSON.stringify(data));
+this.reset();
+render();
+});
+
+// ================= HAPUS =================
+function hapusData(i){
+if(confirm("Hapus data?")){
+let id=data[i].id;
+fetch(URL,{method:"POST",body:JSON.stringify({id,action:"delete"})});
+data.splice(i,1);
+localStorage.setItem("ltt",JSON.stringify(data));
+render();
+}
+}
+
+// ================= EDIT =================
+function editData(i){
+let d=data[i];
+kecamatan.value=d.kecamatan;
+kelurahan.value=d.kelurahan;
+tanggal.value=d.tanggal;
+jumlah.value=d.jumlah;
+editIndex=i;
+showPage("input");
+}
+
+// ================= RENDER =================
+function render(filter=""){
+tbody.innerHTML="";
+let total=0;
+let kecSet=new Set();
+
+data.filter(d=>d.kecamatan.toLowerCase().includes(filter.toLowerCase()))
+.forEach((d,i)=>{
+total+=d.jumlah;
+kecSet.add(d.kecamatan);
+
+tbody.innerHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${d.kecamatan}</td>
+<td>${d.kelurahan}</td>
+<td>${d.tanggal}</td>
+<td>${d.jumlah} Ha</td>
+<td>
+<button class="btn btn-warning btn-sm" onclick="editData(${i})">Edit</button>
+<button class="btn btn-danger btn-sm" onclick="hapusData(${i})">Hapus</button>
+</td>
+</tr>`;
+});
+
+totalData.innerHTML=data.length;
+totalLuas.innerHTML=total+" Ha";
+jumlahKec.innerHTML=kecSet.size;
+}
+
+filter.addEventListener("keyup",()=>render(filter.value));
+
+// ================= EXPORT =================
+function exportExcel(){
+let wb=XLSX.utils.book_new();
+let ws=XLSX.utils.json_to_sheet(data);
+XLSX.utils.book_append_sheet(wb,ws,"Data");
+XLSX.writeFile(wb,"laporan.xlsx");
+}
+
+// INIT
+loadKecamatan();
+render();
+
+</script>
+
+</body>
+</html>
